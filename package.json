@@ -1,0 +1,11 @@
+{
+  "name": "task-5-package",
+  "version": "1.0.0",
+  "author": "Qahramonova Nilufar Azizbek qizi <nlfrqahramonova0427@gmail.com>",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
