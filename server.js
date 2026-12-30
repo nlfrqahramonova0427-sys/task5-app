@@ -22,10 +22,11 @@ async function checkUser(req, res, next) {
     return res.redirect('/login');
   }
 
-  const result = await pool.query(
-    'SELECT id, name, email, status, is_verified FROM users WHERE id = $1',
-    [req.session.userId]
-  );
+ const result = await pool.query(
+  `SELECT id, name, email, status, is_verified, last_login_at, created_at
+   FROM users
+   ORDER BY last_login_at DESC NULLS LAST, id ASC`
+);
 
   const user = result.rows[0];
   if (!user || user.status === 'blocked') {
@@ -130,10 +131,10 @@ app.post('/users/block', checkUser, async (req, res) => {
     return res.status(400).send('Никто не выбран');
   }
 
-  await pool.query(
-    "UPDATE users SET status = 'blocked' WHERE id = ANY($1::int[])",
-    [ids]
-  );
+ await pool.query(
+  'UPDATE users SET last_login_at = NOW() WHERE id = $1',
+  [user.id]
+);
 
   if (ids.includes(req.currentUser.id)) {
     return req.session.destroy(() => res.status(403).send('Blocked'));

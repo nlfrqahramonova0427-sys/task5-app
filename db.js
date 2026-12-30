@@ -1,25 +1,22 @@
-const { Pool } = require('pg');
+await pool.query(`
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    is_verified BOOLEAN NOT NULL DEFAULT false,
+    last_login_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )
+`);
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+await pool.query(`
+  ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP
+`);
 
-async function createTable() {
-  const sql = `
-    CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
-      name VARCHAR(255) NOT NULL,
-      email VARCHAR(255) NOT NULL,
-      password_hash VARCHAR(255) NOT NULL,
-      status VARCHAR(50) DEFAULT 'active',
-      is_verified BOOLEAN DEFAULT false,
-      created_at TIMESTAMP DEFAULT NOW()
-    );
-  `;
-
-  await pool.query(sql);
-  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email);');
-}
-
-module.exports = { pool, createTable };
+await pool.query(`
+  CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx
+  ON users (LOWER(email))
+`);
