@@ -1,28 +1,15 @@
-
 const path = require('path');
-app.use(express.static(path.join(__dirname, 'public')));
-app.get('/', (req, res) => {
-  res.redirect('/login');
-});
-
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'login.html'));
-});
-
-app.get('/users-page', checkUser, (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'users.html'));
-});
-
 const express = require('express');
 const session = require('express-session');
+const bcrypt = require('bcrypt');
 const { pool, createTable } = require('./db');
-  const bcrypt = require('bcrypt');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.use(session({
   secret: process.env.SESSION_SECRET || 'dev-secret',
@@ -56,18 +43,17 @@ app.get('/health', (req, res) => {
   res.send('OK');
 });
 
-createTable()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log('Server running on port ' + PORT);
-    });
-  })
-  .catch((err) => {
-    console.error('DB init error:', err);
-  });
+app.get('/', (req, res) => {
+  res.redirect('/login');
+});
 
+app.get('/login', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
 
-
+app.get('/users-page', checkUser, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'users.html'));
+});
 
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
@@ -85,7 +71,7 @@ app.post('/register', async (req, res) => {
     );
 
     req.session.userId = result.rows[0].id;
-    res.redirect('/users');
+    res.redirect('/users-page');
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).send('Такой email уже зарегистрирован');
@@ -118,7 +104,7 @@ app.post('/login', async (req, res) => {
   }
 
   req.session.userId = user.id;
-  res.redirect('/users');
+  res.redirect('/users-page');
 });
 
 app.post('/logout', (req, res) => {
@@ -200,3 +186,13 @@ app.post('/users/delete-unverified', checkUser, async (req, res) => {
 
   res.send('OK');
 });
+
+createTable()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log('Server running on port ' + PORT);
+    });
+  })
+  .catch((err) => {
+    console.error('DB init error:', err);
+  });
