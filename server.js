@@ -1,4 +1,5 @@
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const bcrypt = require('bcrypt');
@@ -17,7 +18,12 @@ app.use(session({
   saveUninitialized: false
 }));
 
-// Important: validate the current session user on every protected request.
+function sendVerifyLink(email, link) {
+  setTimeout(() => {
+    console.log('Verify email:', email, link);
+  }, 0);
+}
+
 async function checkUser(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login');
@@ -69,21 +75,59 @@ app.post('/register', async (req, res) => {
   }
 
   try {
+    const cleanEmail = email.trim().toLowerCase();
     const hash = await bcrypt.hash(password, 10);
+    const token = crypto.randomBytes(16).toString('hex');
 
     const result = await pool.query(
-      'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id',
-      [name.trim(), email.trim().toLowerCase(), hash]
+      `INSERT INTO users (name, email, password_hash, verification_token)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [name.trim(), cleanEmail, hash, token]
     );
 
+    const link = 'https://' + req.get('host') + '/verify?token=' + token;
+    sendVerifyLink(cleanEmail, link);
+
     req.session.userId = result.rows[0].id;
-    res.redirect('/users-page');
+    res.status(201).send('Registered. Confirmation link sent.');
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).send('Email already exists.');
     }
     console.error('Register error:', err);
     res.status(500).send('Registration failed.');
+  }
+});
+
+app.get('/verify', async (req, res) => {
+  const token = req.query.token;
+  if (!token) {
+    return res.status(400).send('No token');
+  }
+
+  try {
+    const found = await pool.query(
+      'SELECT id, status FROM users WHERE verification_token = $1',
+      [token]
+    );
+
+    const user = found.rows[0];
+    if (!user) {
+      return res.status(404).send('Invalid token');
+    }
+
+    const nextStatus = user.status === 'blocked' ? 'blocked' : 'active';
+
+    await pool.query(
+      'UPDATE users SET is_verified = true, verification_token = NULL, status = $1 WHERE id = $2',
+      [nextStatus, user.id]
+    );
+
+    res.send('Email verified');
+  } catch (err) {
+    console.error('Verify error:', err);
+    res.status(500).send('Verification failed.');
   }
 });
 

@@ -14,9 +14,15 @@ async function createTable() {
       password_hash TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
       is_verified BOOLEAN NOT NULL DEFAULT false,
+      verification_token TEXT,
       last_login_at TIMESTAMP,
       created_at TIMESTAMP NOT NULL DEFAULT NOW()
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS verification_token TEXT
   `);
 
   await pool.query(`
